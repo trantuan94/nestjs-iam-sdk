@@ -1,11 +1,11 @@
 {
   "x-source": {
     "document": "nestjs-iam-service/swagger.json",
-    "ref": "90a9dbc55fc29a00137a15a5c0522cf7476b4a82"
+    "ref": "d0e6978197c7c60c4b958f69d3c482d3c3e4fb5f"
   },
   "info": {
     "title": "IAM Service",
-    "version": "0.0.1"
+    "version": "1.0.0"
   },
   "paths": {
     "/auth/authorize": {

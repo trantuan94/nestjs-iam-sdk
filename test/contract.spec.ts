@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs';
+import { loadSync } from '@grpc/proto-loader';
+import packageJson from '../package.json';
+import { AUTHORIZATION_PROTO } from '../src/grpc/grpc-authorization.client';
 import snapshot from '../contract/authorize.openapi.json';
 import {
   AUTHORIZE_REQUEST_KEYS,
@@ -169,5 +173,37 @@ describe('contract with nestjs-iam-service: resource type sync', () => {
     expect([...(schemas['ResourceTypeSyncOutcome']?.enum ?? [])].sort()).toEqual(
       [...RESOURCE_TYPE_SYNC_OUTCOMES].sort(),
     );
+  });
+});
+
+/**
+ * The gRPC transport's contract (the service's ADR-0072): `proto/`, copied
+ * from the service by `npm run contract:update` and shipped in the package.
+ * The service holds its proto to its DTOs; this holds the copy to the SDK's
+ * own idea of the request and response, so a field the SDK sends over HTTP is
+ * one it can send over gRPC.
+ */
+describe('contract with nestjs-iam-service — gRPC', () => {
+  const definition = loadSync(AUTHORIZATION_PROTO, { keepCase: false, defaults: false, oneofs: true });
+  const fieldsOf = (message: string): string[] =>
+    (definition[`iam.authorization.v1.${message}`] as { type: { field: { name: string }[] } }).type.field
+      .map((field) => field.name)
+      .sort();
+
+  it('is shipped in the package', () => {
+    expect(packageJson.files).toContain('proto');
+    expect(existsSync(AUTHORIZATION_PROTO)).toBe(true);
+  });
+
+  it('carries exactly the request fields the SDK sends', () => {
+    expect(fieldsOf('AuthorizeRequest')).toEqual([...AUTHORIZE_REQUEST_KEYS].sort());
+  });
+
+  it('carries exactly the resource keys the SDK sends', () => {
+    expect(fieldsOf('Resource')).toEqual([...AUTHORIZE_RESOURCE_KEYS].sort());
+  });
+
+  it('answers exactly the response fields the SDK reads', () => {
+    expect(fieldsOf('AuthorizeResponse')).toEqual([...AUTHORIZE_RESPONSE_KEYS].sort());
   });
 });

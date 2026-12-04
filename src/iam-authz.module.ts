@@ -5,7 +5,13 @@ import { IamAuthz } from './checker/iam-authz.service';
 import { IAM_AUTHZ_CLIENT, IamAuthzClient } from './client/iam-authz.client';
 import { IamAuthzGuard } from './guard/iam-authz.guard';
 import { RouteAudit } from './guard/route-audit';
-import { IAM_AUTHZ_OPTIONS, resolveOptions, type IamAuthzOptions } from './options';
+import { GrpcAuthorizationClient } from './grpc/grpc-authorization.client';
+import {
+  IAM_AUTHZ_OPTIONS,
+  resolveOptions,
+  type IamAuthzOptions,
+  type ResolvedIamAuthzOptions,
+} from './options';
 import { IamServiceClient } from './service/iam-service.client';
 
 export interface IamAuthzAsyncOptions extends Pick<ModuleMetadata, 'imports'> {
@@ -17,6 +23,21 @@ export interface IamAuthzAsyncOptions extends Pick<ModuleMetadata, 'imports'> {
    */
   global?: boolean;
 }
+
+/**
+ * The client `authorize` goes through, by `transport`: HTTP by default, gRPC
+ * when configured (`GrpcAuthorizationClient`). A factory, so `forRootAsync`
+ * chooses once its options resolve; Nest still runs the chosen instance's
+ * `onModuleInit` (which opens the gRPC channel) and `onModuleDestroy`.
+ */
+const authorizationClientProvider: Provider = {
+  provide: IAM_AUTHZ_CLIENT,
+  inject: [IAM_AUTHZ_OPTIONS],
+  useFactory: (options: ResolvedIamAuthzOptions) =>
+    options.transport.kind === 'grpc'
+      ? new GrpcAuthorizationClient(options)
+      : new IamAuthzClient(options),
+};
 
 /** Everything but the options and the clients, shared with `IamAuthzTestingModule`. */
 export const coreProviders = (global: boolean): Provider[] => [
@@ -54,7 +75,7 @@ export class IamAuthzModule {
       imports: [DiscoveryModule],
       providers: [
         { provide: IAM_AUTHZ_OPTIONS, useValue: resolved },
-        { provide: IAM_AUTHZ_CLIENT, useClass: IamAuthzClient },
+        authorizationClientProvider,
         IamServiceClient,
         ...coreProviders(!!resolved.global),
       ],
@@ -81,7 +102,7 @@ export class IamAuthzModule {
             return resolveOptions({ ...value, global });
           },
         },
-        { provide: IAM_AUTHZ_CLIENT, useClass: IamAuthzClient },
+        authorizationClientProvider,
         IamServiceClient,
         ...coreProviders(global),
       ],

@@ -28,7 +28,8 @@ npm i @trantuan94/nestjs-iam-sdk
 ```
 
 Peer dependencies are `@nestjs/common` and `@nestjs/core` 10, 11 or 12, `reflect-metadata` and
-`rxjs` 7. `@nestjs/swagger` is optional; when present, routes are documented. Node 20 or later
+`rxjs` 7. `@nestjs/swagger` is optional; when present, routes are documented. `@grpc/grpc-js`
+and `@grpc/proto-loader` are optional too, for the gRPC transport only. Node 20 or later
 is required: the client uses the built-in `fetch`. Nest 12 is ESM-only; this package is
 CommonJS and loads it through Node's `require(esm)` (Node 20.19+ / 22.12+).
 
@@ -277,6 +278,37 @@ IamAuthzModule.forRoot({ …, cache: { ttlMs: 3_000, maxEntries: 10_000 } })
 
 Independently of the cache, concurrent identical checks share one call to IAM.
 
+## Over gRPC — `transport`
+
+```bash
+npm i @grpc/grpc-js @grpc/proto-loader
+```
+
+```ts
+IamAuthzModule.forRoot({
+  baseUrl: 'http://iam:3000/api/iam',
+  apiKey: process.env.IAM_API_KEY!,
+  transport: { kind: 'grpc', url: 'iam:50051' },
+})
+```
+
+Each check then goes to `iam.authorization.v1.Authorization/Authorize` (nestjs-iam-service's
+ADR-0072) over one long-lived HTTP/2 connection, instead of `POST /auth/authorize` over
+HTTP/1.1. Use it when a service asks IAM on every request it serves.
+
+- **Only `authorize` moves.** `IamServiceClient` keeps reading IAM over HTTP at `baseUrl`, which
+  stays required.
+- **Same answers, same errors.** A gRPC refusal is read by the same code as an HTTP one, so it
+  lands in the same error class (and the same 401 / 403 / 500 / 503). The cache, single-flight
+  and `onDecision` work as before. `timeoutMs` is the call's deadline, with no retry.
+- `url` is `host:port`, not a URL. `credentials` is `'insecure'` by default (plaintext, for a
+  private network) or TLS material: `{ ca?, cert?, key? }`, with `cert` and `key` together for
+  mutual TLS.
+- **The service must have the door open:** `GRPC_ENABLED=true` on IAM, and its port reachable.
+- `@grpc/grpc-js` and `@grpc/proto-loader` are optional peers, loaded only for this transport.
+  Configured for it without them, the application refuses to boot and names them. The proto
+  ships in the package (`proto/`).
+
 ## Reading IAM — `IamServiceClient`
 
 The module also provides `IamServiceClient`, for IAM's *service reads* (`/service/*`). It uses
@@ -366,6 +398,7 @@ already gets that from `@Authorize`.
 | `baseUrl` | required | IAM's base URL **including its global prefix**, e.g. `…/api/iam` |
 | `apiKey` | required | sent as `X-API-Key`; redacted from `JSON.stringify`, `inspect` and logs |
 | `timeoutMs` | `2000` | per call; there is no retry |
+| `transport` | `{ kind: 'http' }` | `{ kind: 'grpc', url, credentials? }` for `authorize`, see above |
 | `cache` | `false` | see above |
 | `tokenExtractor` | `bearer()` | also `fromTokenHeader('x-user-token')`, `firstOf(a, b)`, or your own `(req) => token` |
 | `environment` | none | `(req) => ({ region })`, extra `env.*` attributes for ABAC |
@@ -431,6 +464,10 @@ taken from. `IamServiceClient` needs a service with the `/service/*` reads and t
 `IamMisconfigurationError` rather than answering `null`. `syncResourceTypes` needs
 one with `PUT /service/resource-types` (its ADR-0066); against an older one it throws
 `IamMisconfigurationError`.
+
+The gRPC transport's proto (`proto/`) is copied from the service by the same script, and
+checked against the request and response types. It needs a service that serves the
+Authorization RPC (its ADR-0072).
 
 Nest 10 and 11 are tested on Node 20, 22 and 24; Nest 12 on Node 24, where the test runner
 can load ESM through `require`.
