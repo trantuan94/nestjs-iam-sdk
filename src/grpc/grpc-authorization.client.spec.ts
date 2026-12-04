@@ -60,7 +60,7 @@ describe('GrpcAuthorizationClient', () => {
         baseUrl: 'http://iam.test/api/iam',
         apiKey: 'iam_secret',
         timeoutMs: over.timeoutMs ?? 2000,
-        transport: { kind: 'grpc', url: over.url ?? `127.0.0.1:${port}` },
+        transport: { kind: 'grpc', url: over.url ?? `127.0.0.1:${port}`, credentials: 'insecure' },
       }),
     );
     await client.onModuleInit();
@@ -241,7 +241,7 @@ describe('GrpcAuthorizationClient', () => {
       resolveOptions({
         baseUrl: 'http://iam.test/api/iam',
         apiKey: 'iam_secret',
-        transport: { kind: 'grpc', url: `127.0.0.1:${port}` },
+        transport: { kind: 'grpc', url: `127.0.0.1:${port}`, credentials: 'insecure' },
       }),
     );
     clients.push(client);
@@ -317,13 +317,19 @@ describe('GrpcAuthorizationClient', () => {
       return { insecure, ssl };
     };
 
-    it('is plaintext by default, and when told', async () => {
-      for (const credentials of [undefined, 'insecure' as const]) {
-        const { insecure, ssl } = await credentialsFor(credentials);
-        expect(insecure).toHaveBeenCalled();
-        expect(ssl).not.toHaveBeenCalled();
-        jest.restoreAllMocks();
-      }
+    // Plaintext puts the API key on the wire in the clear: only when asked.
+    it('is TLS on the system roots by default', async () => {
+      const { insecure, ssl } = await credentialsFor(undefined);
+
+      expect(ssl).toHaveBeenCalledWith(null, null, null);
+      expect(insecure).not.toHaveBeenCalled();
+    });
+
+    it("is plaintext only when told 'insecure'", async () => {
+      const { insecure, ssl } = await credentialsFor('insecure');
+
+      expect(insecure).toHaveBeenCalled();
+      expect(ssl).not.toHaveBeenCalled();
     });
 
     it('is TLS with the material given, as Buffers, cert and key for mutual TLS', async () => {

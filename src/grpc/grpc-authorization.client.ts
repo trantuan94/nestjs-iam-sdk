@@ -146,12 +146,12 @@ export class GrpcAuthorizationClient implements AuthorizationClient, OnModuleIni
       'Authorization',
     );
     const credentials =
-      transport.credentials === undefined || transport.credentials === 'insecure'
+      transport.credentials === 'insecure'
         ? grpc.credentials.createInsecure()
         : grpc.credentials.createSsl(
-            bufferOf(transport.credentials.ca),
-            bufferOf(transport.credentials.key),
-            bufferOf(transport.credentials.cert),
+            bufferOf(transport.credentials?.ca),
+            bufferOf(transport.credentials?.key),
+            bufferOf(transport.credentials?.cert),
           );
     const client = new Authorization(transport.url, credentials, {
       // IAM permits a ping every 10s on an idle connection.

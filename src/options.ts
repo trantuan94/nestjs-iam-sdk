@@ -62,7 +62,12 @@ export type IamTransportOptions =
       kind: 'grpc';
       /** IAM's gRPC address, `host:port` — e.g. `iam:50051`. Not a URL. */
       url: string;
-      /** `insecure` (plaintext, a private network's) or TLS. Default `insecure`. */
+      /**
+       * TLS material, or `'insecure'` for plaintext. Default: TLS on the
+       * system roots. Plaintext sends the API key in the clear, so it is
+       * never a default — say `'insecure'` for a private network that
+       * terminates no TLS (IAM itself serves h2c).
+       */
       credentials?: 'insecure' | GrpcTlsCredentials;
     };
 
@@ -136,7 +141,7 @@ const resolveTransport = (transport: IamTransportOptions | undefined): IamTransp
   if (typeof transport.url !== 'string' || transport.url.trim() === '' || transport.url.includes('://')) {
     throw new Error('IamAuthzModule: `transport.url` must be a gRPC address, `host:port` — not a URL');
   }
-  const credentials = transport.credentials ?? 'insecure';
+  const credentials = transport.credentials ?? {};
   if (credentials !== 'insecure') {
     if (typeof credentials !== 'object' || credentials === null) {
       throw new Error("IamAuthzModule: `transport.credentials` must be 'insecure' or TLS material");

@@ -288,7 +288,8 @@ npm i @grpc/grpc-js @grpc/proto-loader
 IamAuthzModule.forRoot({
   baseUrl: 'http://iam:3000/api/iam',
   apiKey: process.env.IAM_API_KEY!,
-  transport: { kind: 'grpc', url: 'iam:50051' },
+  // IAM serves plaintext h2c; on a private network say so. TLS is the default.
+  transport: { kind: 'grpc', url: 'iam:50051', credentials: 'insecure' },
 })
 ```
 
@@ -301,9 +302,10 @@ HTTP/1.1. Use it when a service asks IAM on every request it serves.
 - **Same answers, same errors.** A gRPC refusal is read by the same code as an HTTP one, so it
   lands in the same error class (and the same 401 / 403 / 500 / 503). The cache, single-flight
   and `onDecision` work as before. `timeoutMs` is the call's deadline, with no retry.
-- `url` is `host:port`, not a URL. `credentials` is `'insecure'` by default (plaintext, for a
-  private network) or TLS material: `{ ca?, cert?, key? }`, with `cert` and `key` together for
-  mutual TLS.
+- `url` is `host:port`, not a URL. `credentials` defaults to TLS on the system roots; pass TLS
+  material (`{ ca?, cert?, key? }`, `cert` and `key` together for mutual TLS) or, explicitly,
+  `'insecure'` for plaintext. Plaintext carries the API key in the clear, so it is never the
+  default. IAM serves plaintext h2c, so without TLS in front of it you need `'insecure'`.
 - **The service must have the door open:** `GRPC_ENABLED=true` on IAM, and its port reachable.
 - `@grpc/grpc-js` and `@grpc/proto-loader` are optional peers, loaded only for this transport.
   Configured for it without them, the application refuses to boot and names them. The proto

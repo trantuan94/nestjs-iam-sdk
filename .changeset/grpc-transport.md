@@ -3,7 +3,8 @@
 ---
 
 A gRPC transport for `authorize` (nestjs-iam-service ADR-0072):
-`transport: { kind: 'grpc', url: 'iam:50051', credentials? }` sends each check to
+`transport: { kind: 'grpc', url: 'iam:50051', credentials? }` (TLS by default; `'insecure'`
+for plaintext, explicitly) sends each check to
 `iam.authorization.v1.Authorization/Authorize` over one long-lived HTTP/2 connection
 instead of `POST /auth/authorize`. HTTP stays the default.
 

@@ -10,7 +10,7 @@ import { GrpcAuthorizationClient } from './grpc-authorization.client';
  */
 describe('the authorize client, by transport', () => {
   const options = { baseUrl: 'http://iam.test/api/iam', apiKey: 'k' };
-  const grpc = { kind: 'grpc' as const, url: '127.0.0.1:1' };
+  const grpc = { kind: 'grpc' as const, url: '127.0.0.1:1', credentials: 'insecure' as const };
 
   const clientOf = async (module: ReturnType<typeof IamAuthzModule.forRoot>) => {
     const app = await Test.createTestingModule({ imports: [module] }).compile();

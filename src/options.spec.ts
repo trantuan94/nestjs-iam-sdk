@@ -36,9 +36,15 @@ describe('resolveOptions — checked at boot', () => {
       });
     });
 
-    it('is gRPC to host:port, plaintext by default', () => {
+    it('is gRPC to host:port, over TLS unless told otherwise', () => {
       expect(
         resolveOptions({ ...base, transport: { kind: 'grpc', url: ' iam:50051 ' } }).transport,
+      ).toEqual({ kind: 'grpc', url: 'iam:50051', credentials: {} });
+      expect(
+        resolveOptions({
+          ...base,
+          transport: { kind: 'grpc', url: 'iam:50051', credentials: 'insecure' },
+        }).transport,
       ).toEqual({ kind: 'grpc', url: 'iam:50051', credentials: 'insecure' });
     });
 
