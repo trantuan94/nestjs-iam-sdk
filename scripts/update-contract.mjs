@@ -8,6 +8,9 @@
  *   npm run contract:update -- path/to/swagger.json
  *   npm run contract:update -- https://raw.githubusercontent.com/<owner>/nestjs-iam-service/<ref>/swagger.json
  *
+ * It also copies the service's proto/iam/authorization/v1/authorization.proto —
+ * the gRPC transport's contract, shipped in this package — from beside it.
+ *
  * Then run `npm test`: test/contract.spec.ts fails if the SDK's types no longer
  * match. Commit the snapshot with the change that adapts to it.
  */
@@ -100,3 +103,16 @@ const snapshot = {
 const out = resolve(here, '../contract/authorize.openapi.json');
 await writeFile(out, `${JSON.stringify(snapshot, null, 2)}\n`);
 console.log(`contract updated from ${source} (${ref})`);
+
+// The gRPC transport's contract (the service's ADR-0072), shipped in the
+// package as proto/: copied whole from beside the swagger.json it came with.
+const PROTO = 'proto/iam/authorization/v1/authorization.proto';
+const protoSource = /^https?:\/\//.test(source)
+  ? source.replace(/swagger\.json$/, PROTO)
+  : resolve(dirname(source), PROTO);
+const proto = /^https?:\/\//.test(protoSource)
+  ? await (await fetch(protoSource)).text()
+  : await readFile(protoSource, 'utf8');
+if (!proto.includes('service Authorization')) throw new Error(`${protoSource} is not the Authorization proto`);
+await writeFile(resolve(here, '..', PROTO), proto);
+console.log(`proto updated from ${protoSource}`);

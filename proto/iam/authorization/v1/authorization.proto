@@ -1,0 +1,53 @@
+// The gRPC door into the *Authorization request* (ADR-0072): the same
+// question as `POST /api/iam/auth/authorize`, answered by the same code.
+//
+// This file is the contract. The IAM SDK carries a copy, checked against this
+// one; a field changes here first. Every field mirrors `AuthorizeRequestDto` /
+// `AuthorizeResponseDto` (`src/modules/authorization/authorization.dto.ts`),
+// which `authorization-proto.spec.ts` holds both ways.
+//
+// Authenticate with the API key in the `x-api-key` metadata. A refusal of the
+// CREDENTIAL is a status (UNAUTHENTICATED, PERMISSION_DENIED,
+// RESOURCE_EXHAUSTED with `retry-after`, INVALID_ARGUMENT), carrying the
+// error's `code` in the `iam-error-code` metadata, as REST carries it in the
+// body. A refused REQUEST is not an error: it is `allowed: false`.
+syntax = "proto3";
+
+package iam.authorization.v1;
+
+import "google/protobuf/struct.proto";
+
+service Authorization {
+  rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse);
+}
+
+message AuthorizeRequest {
+  // The end user's access token, forwarded by the resource service.
+  string token = 1;
+  Resource resource = 2;
+  // The full permission code, `<resourceType>:<action>`.
+  string action = 3;
+  // Free attributes for ABAC conditions (`env.*`). The server always sets
+  // `timestamp`, and `ip` unless given here.
+  google.protobuf.Struct environment = 4;
+}
+
+message Resource {
+  // A registered resource type code.
+  string type = 1;
+  optional string id = 2;
+  // A claim, checked against the token holder's namespace — never trusted.
+  optional string namespace_id = 3;
+  optional string owner_id = 4;
+  // The object's own data, read by ABAC conditions as `resource.attributes.*`.
+  google.protobuf.Struct attributes = 5;
+}
+
+message AuthorizeResponse {
+  bool allowed = 1;
+  // The token holder.
+  string user_id = 2;
+  // As sent.
+  string action = 3;
+  string resource_type = 4;
+}

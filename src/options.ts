@@ -38,9 +38,44 @@ export interface DecisionCacheOptions {
   store?: DecisionCache;
 }
 
+/** TLS for the gRPC transport: PEM material, as `grpc.credentials.createSsl` takes it. */
+export interface GrpcTlsCredentials {
+  /** The CA that signed IAM's certificate. Omitted: the system roots. */
+  ca?: Buffer | string;
+  /** This service's client certificate and key, for mutual TLS. Both or neither. */
+  cert?: Buffer | string;
+  key?: Buffer | string;
+}
+
+/**
+ * How `authorize` reaches IAM. Only the per-request check moves: the
+ * `/service/*` client (`IamServiceClient`) always speaks HTTP to `baseUrl`.
+ *
+ * - `http` (the default): `POST {baseUrl}/auth/authorize`.
+ * - `grpc`: `iam.authorization.v1.Authorization/Authorize` (the service's
+ *   ADR-0072) over one long-lived HTTP/2 connection. Needs `@grpc/grpc-js`
+ *   and `@grpc/proto-loader` installed — optional peers, loaded only then.
+ */
+export type IamTransportOptions =
+  | { kind: 'http' }
+  | {
+      kind: 'grpc';
+      /** IAM's gRPC address, `host:port` — e.g. `iam:50051`. Not a URL. */
+      url: string;
+      /**
+       * TLS material, or `'insecure'` for plaintext. Default: TLS on the
+       * system roots. Plaintext sends the API key in the clear, so it is
+       * never a default — say `'insecure'` for a private network that
+       * terminates no TLS (IAM itself serves h2c).
+       */
+      credentials?: 'insecure' | GrpcTlsCredentials;
+    };
+
 export interface IamAuthzOptions {
   /** The service's base URL including its global prefix, e.g. `https://iam.example.com/api/iam`. */
   baseUrl: string;
+  /** How `authorize` reaches IAM. Default `{ kind: 'http' }`. */
+  transport?: IamTransportOptions;
   /** The `X-API-Key` this service authenticates with. Never logged. */
   apiKey: string;
   /** Per-call timeout. Default 2000 ms. A timeout denies. */
@@ -91,11 +126,32 @@ export class Secret {
 }
 
 export interface ResolvedIamAuthzOptions
-  extends Omit<IamAuthzOptions, 'apiKey' | 'timeoutMs' | 'baseUrl'> {
+  extends Omit<IamAuthzOptions, 'apiKey' | 'timeoutMs' | 'baseUrl' | 'transport'> {
   baseUrl: string;
   apiKey: Secret;
   timeoutMs: number;
+  transport: IamTransportOptions;
 }
+
+const resolveTransport = (transport: IamTransportOptions | undefined): IamTransportOptions => {
+  if (transport === undefined || transport.kind === 'http') return { kind: 'http' };
+  if (transport.kind !== 'grpc') {
+    throw new Error("IamAuthzModule: `transport.kind` must be 'http' or 'grpc'");
+  }
+  if (typeof transport.url !== 'string' || transport.url.trim() === '' || transport.url.includes('://')) {
+    throw new Error('IamAuthzModule: `transport.url` must be a gRPC address, `host:port` — not a URL');
+  }
+  const credentials = transport.credentials ?? {};
+  if (credentials !== 'insecure') {
+    if (typeof credentials !== 'object' || credentials === null) {
+      throw new Error("IamAuthzModule: `transport.credentials` must be 'insecure' or TLS material");
+    }
+    if (!credentials.cert !== !credentials.key) {
+      throw new Error('IamAuthzModule: `transport.credentials` takes `cert` and `key` together, or neither');
+    }
+  }
+  return { kind: 'grpc', url: transport.url.trim(), credentials };
+};
 
 export const DEFAULT_TIMEOUT_MS = 2000;
 
@@ -128,5 +184,6 @@ export const resolveOptions = (options: IamAuthzOptions): ResolvedIamAuthzOption
     baseUrl: url.toString().replace(/\/+$/, ''),
     apiKey: new Secret(options.apiKey),
     timeoutMs,
+    transport: resolveTransport(options.transport),
   };
 };

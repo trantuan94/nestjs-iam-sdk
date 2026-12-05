@@ -1,6 +1,8 @@
 export { IamAuthzModule, type IamAuthzAsyncOptions } from './iam-authz.module';
 export {
   type IamAuthzOptions,
+  type IamTransportOptions,
+  type GrpcTlsCredentials,
   type DecisionCacheOptions,
   type DecisionEvent,
   type AuthzFailure,

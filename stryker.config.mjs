@@ -15,6 +15,7 @@ export default {
   jest: { configFile: 'jest.config.js', enableFindRelatedTests: false },
   mutate: [
     'src/client/iam-authz.client.ts',
+    'src/grpc/grpc-authorization.client.ts',
     // The fetch, timeout and body read the client used to hold itself: moved,
     // not dropped from the mutation run.
     'src/http/iam-transport.ts',
