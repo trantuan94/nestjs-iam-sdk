@@ -195,6 +195,24 @@ export interface ListQuery {
   searchKey?: string;
 }
 
+/** The statuses an account may be in; `test/contract.spec.ts` holds them to the service's `UserStatus`. */
+export const ACCOUNT_STATUSES = ['CREATED', 'ACTIVE', 'BLOCKED', 'DEACTIVE', 'DELETION_PENDING'] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+
+/** `GET /service/accounts`: a page, narrowed by status, searched on the identifier alone. */
+export interface AccountListQuery {
+  /** 1-based. */
+  page?: number;
+  /** At most 100. */
+  limit?: number;
+  /** Case-insensitive partial match on the identifier — never on an address or a name. */
+  searchKey?: string;
+  status?: AccountStatus;
+}
+
+/** The query keys `listAccounts` may send; `test/contract.spec.ts` compares them with the route's parameters. */
+export const ACCOUNT_LIST_QUERY_KEYS = ['page', 'limit', 'searchKey', 'status'] as const satisfies readonly (keyof AccountListQuery)[];
+
 /** The most identifiers one `POST /service/accounts/lookup` may name. */
 export const ACCOUNT_LOOKUP_MAX = 100;
 
@@ -219,6 +237,7 @@ export const SERVICE_RESPONSE_KEYS = {
 /** Each route the client calls, with the permission it needs and what it answers on success. */
 export const SERVICE_ROUTES = [
   { method: 'post', path: '/service/tokens/introspect', permission: 'tokens:introspect', answers: 200 },
+  { method: 'get', path: '/service/accounts', permission: 'accounts:read', answers: 200 },
   { method: 'get', path: '/service/accounts/{userId}', permission: 'accounts:read', answers: 200 },
   { method: 'post', path: '/service/accounts/lookup', permission: 'accounts:read', answers: 200 },
   { method: 'post', path: '/service/accounts/contact', permission: 'profiles:read', answers: 200 },

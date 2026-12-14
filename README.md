@@ -320,6 +320,7 @@ needs one permission granted to the key:
 | Method | Permission | Answers |
 |---|---|---|
 | `introspectToken(token)` | `tokens:introspect` | `{ active: true, sub, identifier, sessionId, mfaCleared, exp }`, or `{ active: false }` for any refusal — invalid, expired, revoked, a signed-out session, MFA not cleared, another project |
+| `listAccounts({ page, limit, status, searchKey })` | `accounts:read` | a page of `{ id, identifier, status, isVerified, createdAt }`, newest first; `searchKey` matches the identifier alone, never an address or a name |
 | `getAccount(userId)` | `accounts:read` | `{ id, identifier, status, isVerified, createdAt }` or `null` |
 | `lookupAccounts(identifiers)` | `accounts:read` | the accounts found, matched ignoring case; any number, sent 100 a call |
 | `getContact(identifier)` | `profiles:read` | `{ email, firstName, lastName }`, `email: null` for any miss. Audited by IAM |

@@ -41,6 +41,13 @@ describe('IamServiceClient', () => {
       ['getAccountRoles', () => client.getAccountRoles('u1'), 'GET', '/api/iam/service/accounts/u1/roles', ''],
       ['getAccountPermissions', () => client.getAccountPermissions('u1'), 'GET', '/api/iam/service/accounts/u1/permissions', ''],
       ['listRoles', () => client.listRoles({ page: 2, searchKey: 'ed' }), 'GET', '/api/iam/service/roles?page=2&searchKey=ed', ''],
+      [
+        'listAccounts',
+        () => client.listAccounts({ status: 'ACTIVE', searchKey: 'ad', limit: 50 }),
+        'GET',
+        '/api/iam/service/accounts?status=ACTIVE&searchKey=ad&limit=50',
+        '',
+      ],
       ['listResourceTypes', () => client.listResourceTypes(), 'GET', '/api/iam/service/resource-types', ''],
     ])('%s calls %s %s with the API key', async (_, call, method, path, body) => {
       answer(500, iamError(500, 'INTERNAL_SERVER_ERROR', 'x'));
@@ -142,6 +149,9 @@ describe('IamServiceClient', () => {
       answer(200, { ...PAGE, data: [ROLE] });
       await expect(client.listRoles()).resolves.toEqual({ ...PAGE, data: [ROLE] });
 
+      answer(200, { ...PAGE, data: [{ ...ACCOUNT, password: 'hash' }] });
+      await expect(client.listAccounts()).resolves.toEqual({ ...PAGE, data: [ACCOUNT] });
+
       const type = {
         id: 't1',
         code: 'products',
@@ -188,6 +198,8 @@ describe('IamServiceClient', () => {
       ['getAccountRoles', () => client.getAccountRoles('u1'), (b) => ({ roles: [b] }), ROLE],
       ['lookupAccounts', () => client.lookupAccounts(['a']), (b) => ({ accounts: [b] }), ACCOUNT],
       ['listRoles', () => client.listRoles(), (b) => ({ ...PAGE, data: [b] }), ROLE],
+      ['listAccounts', () => client.listAccounts(), (b) => ({ ...PAGE, data: [b] }), ACCOUNT],
+      ['listAccounts (page)', () => client.listAccounts(), (b) => ({ ...(b as object), data: [ACCOUNT] }), PAGE],
       ['listResourceTypes', () => client.listResourceTypes(), (b) => ({ ...PAGE, data: [b] }), TYPE],
       ['listRoles (page)', () => client.listRoles(), (b) => ({ ...(b as object), data: [ROLE] }), PAGE],
     ];
@@ -266,6 +278,12 @@ describe('IamServiceClient', () => {
   });
 
   describe('refusals', () => {
+    it('names accounts:read when the key may not list accounts', async () => {
+      answer(403, iamError(403, 'API_KEY_PERMISSION_DENIED', 'x'));
+
+      await expect(client.listAccounts()).rejects.toMatchObject({ permission: 'accounts:read' });
+    });
+
     it('names the missing permission on API_KEY_PERMISSION_DENIED', async () => {
       answer(403, iamError(403, 'API_KEY_PERMISSION_DENIED', 'x'));
 

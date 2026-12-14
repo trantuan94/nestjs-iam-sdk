@@ -9,6 +9,7 @@ import {
 import {
   ACCOUNT_LOOKUP_MAX,
   type AccountContact,
+  type AccountListQuery,
   type ListQuery,
   RESOURCE_TYPE_SYNC_MAX,
   RESOURCE_TYPE_SYNC_OUTCOMES,
@@ -37,6 +38,8 @@ import {
 export interface ServiceReadsClient {
   /** `tokens:introspect` — whether an end user's access token is still good. */
   introspectToken(token: string): Promise<TokenIntrospection>;
+  /** `accounts:read` — the project's accounts, newest first; `searchKey` matches the identifier alone. */
+  listAccounts(query?: AccountListQuery): Promise<Page<ServiceAccount>>;
   /** `accounts:read` — an account by id, or `null`. */
   getAccount(userId: string): Promise<ServiceAccount | null>;
   /** `accounts:read` — the accounts found, ignoring case; a miss is absent. Any number, sent 100 at a time. */
@@ -249,6 +252,15 @@ export class IamServiceClient implements ServiceReadsClient {
       isIntrospection,
     );
     return toIntrospection(body);
+  }
+
+  async listAccounts(query: AccountListQuery = {}): Promise<Page<ServiceAccount>> {
+    const body = await this.read(
+      'accounts:read',
+      { method: 'GET', path: '/service/accounts', query: { ...query } },
+      pageOf(isAccount),
+    );
+    return toPage(body, toAccount);
   }
 
   async getAccount(userId: string): Promise<ServiceAccount | null> {

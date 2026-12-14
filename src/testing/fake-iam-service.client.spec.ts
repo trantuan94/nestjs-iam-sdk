@@ -39,6 +39,37 @@ describe('FakeIamServiceClient', () => {
     await expect(fake.getAccount('nobody')).resolves.toBeNull();
   });
 
+  it('lists accounts newest first, narrowed by status, searched on the identifier alone', async () => {
+    fake.setData({
+      accounts: [
+        { id: 'u1', identifier: 'ada', createdAt: '2026-01-01T00:00:00.000Z', contact: { email: 'zed@example.com' } },
+        { id: 'u2', identifier: 'grace', createdAt: '2026-03-01T00:00:00.000Z' },
+        { id: 'u3', identifier: 'adele', status: 'BLOCKED', createdAt: '2026-02-01T00:00:00.000Z' },
+      ],
+    });
+
+    const all = await fake.listAccounts();
+    expect(all.data.map((a) => a.id)).toEqual(['u2', 'u3', 'u1']);
+    expect(all.data[0]).toEqual({
+      id: 'u2',
+      identifier: 'grace',
+      status: 'ACTIVE',
+      isVerified: true,
+      createdAt: '2026-03-01T00:00:00.000Z',
+    });
+    expect((await fake.listAccounts({ status: 'BLOCKED' })).data.map((a) => a.id)).toEqual(['u3']);
+    expect((await fake.listAccounts({ searchKey: 'AD' })).data.map((a) => a.id)).toEqual(['u3', 'u1']);
+    // An address is not searched: it would disclose it unaudited.
+    expect((await fake.listAccounts({ searchKey: 'zed' })).total).toBe(0);
+    expect(await fake.listAccounts({ limit: 1, page: 2 })).toMatchObject({
+      data: [{ id: 'u3' }],
+      total: 3,
+      totalPages: 3,
+      hasNext: true,
+      hasPrev: true,
+    });
+  });
+
   it('looks up ignoring case, and drops an identifier shared by case alone', async () => {
     const found = await fake.lookupAccounts(['ada', 'TWIN', 'nobody']);
 

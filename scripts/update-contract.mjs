@@ -31,6 +31,7 @@ const document = JSON.parse(text);
 const PATHS = {
   '/auth/authorize': ['post'],
   '/service/tokens/introspect': ['post'],
+  '/service/accounts': ['get'],
   '/service/accounts/{userId}': ['get'],
   '/service/accounts/lookup': ['post'],
   '/service/accounts/contact': ['post'],
@@ -59,6 +60,8 @@ const SCHEMAS = [
   'TokenIntrospectionRequestDto',
   'TokenIntrospectionResponseDto',
   'ServiceAccountResponseDto',
+  'ServiceAccountListResponseDto',
+  'UserStatus',
   'AccountLookupRequestDto',
   'AccountLookupResponseDto',
   'AccountContactRequestDto',
