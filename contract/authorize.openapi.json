@@ -1,7 +1,7 @@
 {
   "x-source": {
     "document": "nestjs-iam-service/swagger.json",
-    "ref": "d0e6978197c7c60c4b958f69d3c482d3c3e4fb5f"
+    "ref": "f1f60780c271d350c28dde4fde9a9241b0a20c76"
   },
   "info": {
     "title": "IAM Service",
@@ -99,6 +99,82 @@
           }
         ],
         "summary": "Whether an end user's access token is still good",
+        "tags": [
+          "service"
+        ]
+      }
+    },
+    "/service/accounts": {
+      "get": {
+        "description": "Newest first. `?status=` narrows by status; `?searchKey=` matches the identifier alone, ignoring case. No contact details.",
+        "operationId": "serviceListAccounts",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UserStatus"
+            }
+          },
+          {
+            "name": "searchKey",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive partial match on the identifier",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based). Default: 1",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page. Default: 20, max: 100",
+            "schema": {
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceAccountListResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key is not granted the permission (`API_KEY_PERMISSION_DENIED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "X-API-Key": []
+          }
+        ],
+        "summary": "The accounts of the key's project, a page at a time",
         "tags": [
           "service"
         ]
@@ -946,6 +1022,54 @@
           "status",
           "isVerified",
           "createdAt"
+        ]
+      },
+      "ServiceAccountListResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "hasNext": {
+            "type": "boolean"
+          },
+          "hasPrev": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceAccountResponseDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "hasNext",
+          "hasPrev",
+          "data"
+        ]
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "CREATED",
+          "ACTIVE",
+          "BLOCKED",
+          "DEACTIVE",
+          "DELETION_PENDING"
         ]
       },
       "AccountLookupRequestDto": {

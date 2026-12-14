@@ -1,6 +1,7 @@
 import type { ServiceReadsClient } from '../service/iam-service.client';
 import type {
   AccountContact,
+  AccountListQuery,
   ListQuery,
   ResourceTypeDeclaration,
   ResourceTypeSync,
@@ -108,6 +109,16 @@ export class FakeIamServiceClient implements ServiceReadsClient {
   async introspectToken(token: string): Promise<TokenIntrospection> {
     this.enter('introspectToken', 'tokens:introspect', [token]);
     return this.data.tokens[token] ?? { active: false };
+  }
+
+  /** Newest first, as IAM answers; an account with no `createdAt` sorts as the fake's default instant. */
+  async listAccounts(query: AccountListQuery = {}): Promise<Page<ServiceAccount>> {
+    this.enter('listAccounts', 'accounts:read', [query]);
+    const accounts = this.data.accounts
+      .map((a) => this.toAccount(a))
+      .filter((a) => !query.status || a.status === query.status)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+    return this.page(accounts, query, (a) => [a.identifier]);
   }
 
   async getAccount(userId: string): Promise<ServiceAccount | null> {

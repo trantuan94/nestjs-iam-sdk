@@ -10,7 +10,9 @@ import {
   AUTHORIZE_RESPONSE_KEYS,
 } from '../src/client/contract';
 import {
+  ACCOUNT_LIST_QUERY_KEYS,
   ACCOUNT_LOOKUP_MAX,
+  ACCOUNT_STATUSES,
   RESOURCE_TYPE_DECLARATION_KEYS,
   RESOURCE_TYPE_DECLARATION_REQUIRED,
   RESOURCE_TYPE_SYNC_MAX,
@@ -135,6 +137,24 @@ describe('contract with nestjs-iam-service: service reads', () => {
     for (const route of byId) {
       expect(paths[route.path]![route.method]!.responses['404']?.description).toContain('ACCOUNT_NOT_FOUND');
     }
+  });
+
+  it('lists accounts by exactly the query keys the client sends', () => {
+    const listing = paths['/service/accounts']!.get as unknown as { parameters: { name: string; in: string }[] };
+
+    expect(listing.parameters.filter((p) => p.in === 'query').map((p) => p.name).sort()).toEqual(
+      [...ACCOUNT_LIST_QUERY_KEYS].sort(),
+    );
+  });
+
+  it('knows every account status the service has, and no other', () => {
+    expect([...(schemas['UserStatus']?.enum ?? [])].sort()).toEqual([...ACCOUNT_STATUSES].sort());
+  });
+
+  it('pages accounts with the fields the client reads', () => {
+    expect(Object.keys(schemas['ServiceAccountListResponseDto']?.properties ?? {}).sort()).toEqual(
+      ['data', 'hasNext', 'hasPrev', 'limit', 'page', 'total', 'totalPages'],
+    );
   });
 
   it('caps a lookup at the size the client batches by', () => {
