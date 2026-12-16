@@ -1,0 +1,569 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nestjs-iam-service webhook",
+  "description": "The JSON body of a webhook delivery, format version 1 (ADR-0058). Verify the X-IAM-Signature header against the RAW body before parsing it. A type a receiver does not know, or a newer formatVersion, should be acknowledged (2xx) and ignored: five failed deliveries in a row disable the endpoint.",
+  "formatVersion": 1,
+  "oneOf": [
+    {
+      "title": "user.created",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.created"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "ACTIVE",
+                "BLOCKED",
+                "DEACTIVE",
+                "DELETION_PENDING"
+              ]
+            }
+          },
+          "required": [
+            "userId",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.status_changed",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.status_changed"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "ACTIVE",
+                "BLOCKED",
+                "DEACTIVE",
+                "DELETION_PENDING"
+              ]
+            }
+          },
+          "required": [
+            "userId",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.deletion_requested",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.deletion_requested"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "deletionDueAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "userId",
+            "deletionDueAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.deleted",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.deleted"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "userId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.password_changed",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.password_changed"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cause": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "reset"
+              ]
+            }
+          },
+          "required": [
+            "userId",
+            "cause"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.role_assigned",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.role_assigned"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "roleId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "roleCode": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "userId",
+            "roleId",
+            "roleCode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.role_revoked",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.role_revoked"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "roleId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "roleCode": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "userId",
+            "roleId",
+            "roleCode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.mfa_enabled",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.mfa_enabled"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "method": {
+              "type": "string",
+              "enum": [
+                "TOTP"
+              ]
+            }
+          },
+          "required": [
+            "userId",
+            "method"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "user.mfa_disabled",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "user.mfa_disabled"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "method": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "TOTP",
+                null
+              ]
+            }
+          },
+          "required": [
+            "userId",
+            "method"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "webhook.ping",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "const": "webhook.ping"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "endpointId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "endpointId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "occurredAt",
+        "formatVersion",
+        "namespace",
+        "project",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

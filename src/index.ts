@@ -84,3 +84,5 @@ export {
 export { InMemoryDecisionCache, type DecisionCache } from './decision/decision-cache';
 export { bearer, fromTokenHeader, firstOf, type TokenExtractor } from './http/token-extractor';
 export type { HttpRequestView } from './http/request-adapter';
+
+export * from './webhooks';

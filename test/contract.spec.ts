@@ -3,6 +3,14 @@ import { loadSync } from '@grpc/proto-loader';
 import packageJson from '../package.json';
 import { AUTHORIZATION_PROTO } from '../src/grpc/grpc-authorization.client';
 import snapshot from '../contract/authorize.openapi.json';
+import webhookSchema from '../contract/webhooks.schema.json';
+import {
+  WEBHOOK_EVENT_DATA,
+  WEBHOOK_EVENT_TYPES,
+  WEBHOOK_FORMAT_VERSION,
+  WEBHOOK_PING_DATA,
+  WEBHOOK_PING_TYPE,
+} from '../src/webhooks/contract';
 import {
   AUTHORIZE_REQUEST_KEYS,
   AUTHORIZE_RESOURCE_KEYS,
@@ -225,5 +233,66 @@ describe('contract with nestjs-iam-service — gRPC', () => {
 
   it('answers exactly the response fields the SDK reads', () => {
     expect(fieldsOf('AuthorizeResponse')).toEqual([...AUTHORIZE_RESPONSE_KEYS].sort());
+  });
+});
+
+interface WebhookField {
+  type: string | string[];
+  enum?: (string | null)[];
+}
+interface WebhookBranch {
+  title: string;
+  properties: Record<string, { const?: unknown }> & {
+    data: { properties: Record<string, WebhookField>; required: string[]; additionalProperties: boolean };
+  };
+  required: string[];
+}
+
+/**
+ * The SDK's webhook types against the service's published
+ * `webhooks.schema.json` (its ADR-0058, amended), as `npm run contract:update`
+ * copies it: every type, every `data` key, every closed set and every null.
+ */
+describe('webhook contract with nestjs-iam-service', () => {
+  const branches = webhookSchema.oneOf as unknown as WebhookBranch[];
+  const branch = (type: string) => branches.find((b) => b.title === type)!;
+  const ours = (type: string): Record<string, { enum?: readonly string[]; nullable?: true }> =>
+    type === WEBHOOK_PING_TYPE
+      ? WEBHOOK_PING_DATA
+      : { userId: {}, ...WEBHOOK_EVENT_DATA[type as keyof typeof WEBHOOK_EVENT_DATA] };
+
+  it('types exactly the events the service publishes, and the ping', () => {
+    expect(branches.map((b) => b.title).sort()).toEqual([...WEBHOOK_EVENT_TYPES, WEBHOOK_PING_TYPE].sort());
+  });
+
+  it('reads the format version it types', () => {
+    expect(webhookSchema.formatVersion).toBe(WEBHOOK_FORMAT_VERSION);
+    for (const b of branches) expect(b.properties.formatVersion?.const).toBe(WEBHOOK_FORMAT_VERSION);
+  });
+
+  it('has the envelope the service sends, every key required', () => {
+    for (const b of branches) {
+      expect(Object.keys(b.properties).sort()).toEqual(
+        ['data', 'formatVersion', 'id', 'namespace', 'occurredAt', 'project', 'type'],
+      );
+      expect([...b.required].sort()).toEqual(Object.keys(b.properties).sort());
+    }
+  });
+
+  it.each([...WEBHOOK_EVENT_TYPES, WEBHOOK_PING_TYPE])('%s: the same data keys, sets and nulls', (type) => {
+    const { data } = branch(type).properties;
+    const fields = ours(type);
+    expect(Object.keys(data.properties).sort()).toEqual(Object.keys(fields).sort());
+    expect([...data.required].sort()).toEqual(Object.keys(fields).sort());
+    expect(data.additionalProperties).toBe(false);
+    for (const [key, field] of Object.entries(fields)) {
+      const theirs = data.properties[key]!;
+      const nullable = ([] as string[]).concat(theirs.type).includes('null');
+      expect({ key, nullable }).toEqual({ key, nullable: field.nullable === true });
+      expect({ key, set: theirs.enum?.filter((v) => v !== null) }).toEqual({
+        key,
+        set: field.enum ? [...field.enum] : undefined,
+      });
+    }
   });
 });
