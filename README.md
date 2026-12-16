@@ -19,6 +19,8 @@ findOne(@Param('id') id: string, @AuthorizedUser() userId: string) { … }
 - **Reads of IAM itself** with the same key: whether a token is still good, an account, its
   contact details, roles and permissions — `IamServiceClient`, each read behind a permission
   the key is granted.
+- **Webhook verification** for IAM's signed account events, on its own entry point with no
+  Nest import — `verifyWebhookSignature` and a typed `parseWebhookEvent`.
 - **A testing entry point** so your specs need no IAM at all.
 
 ## Install
@@ -394,6 +396,68 @@ Introspection is a call per check, counted against the key's rate limit with
 `/auth/authorize`. Use it where a revoked token must stop working at once; a guarded route
 already gets that from `@Authorize`.
 
+## Receiving webhooks — `@trantuan94/nestjs-iam-sdk/webhooks`
+
+nestjs-iam-service POSTs signed account events (`user.created`, `user.status_changed`,
+`user.role_assigned`, …) to a project's webhook endpoints. `parseWebhookEvent` proves a
+delivery came from IAM and answers it typed. The entry point imports nothing from Nest, so a
+worker or a function can use it too.
+
+```ts
+import {
+  parseWebhookEvent,
+  WebhookSignatureError,
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_DELIVERY_ID_HEADER,
+} from '@trantuan94/nestjs-iam-sdk/webhooks';
+
+@Post('iam-webhooks')
+@HttpCode(204)
+receive(@Req() req: RawBodyRequest<Request>, @Headers() headers: Record<string, string>) {
+  let event;
+  try {
+    event = parseWebhookEvent({
+      body: req.rawBody!, // the RAW body — see below
+      header: headers[WEBHOOK_SIGNATURE_HEADER],
+      secret: process.env.IAM_WEBHOOK_SECRET!, // whsec_…, shown once at creation
+    });
+  } catch (error) {
+    if (error instanceof WebhookSignatureError) throw new UnauthorizedException();
+    throw error;
+  }
+  if (alreadyHandled(headers[WEBHOOK_DELIVERY_ID_HEADER])) return;
+  if (!event.known) return; // a type or format this SDK predates: acknowledge it, ignore it
+
+  switch (event.type) {
+    case 'user.role_revoked':
+      return this.access.forget(event.data.userId, event.data.roleCode);
+    case 'webhook.ping':
+      return;
+    // …
+  }
+}
+```
+
+- **Verify the raw body.** The signature is over the bytes IAM sent; a body your framework
+  already parsed cannot be verified, and passing one is a `TypeError`. In Nest, create the app
+  with `NestFactory.create(AppModule, { rawBody: true })` (Express or Fastify) and read
+  `req.rawBody`. In plain Express, `express.raw({ type: 'application/json' })` on that route;
+  in Fastify, a `preParsing` hook or `addContentTypeParser('application/json', { parseAs: 'buffer' }, …)`.
+- **A refusal is a `WebhookSignatureError`** with a `reason` for your log —
+  `missing_header`, `malformed_header`, `timestamp_out_of_tolerance`, `no_matching_signature`.
+  Answer it with a 4xx and nothing else.
+- **Old deliveries are refused**: the signed timestamp must be within `toleranceSeconds` of
+  your clock (300 by default, either way). There is no way to switch that off.
+- **Deliveries are at least once.** A retry and a redelivery carry the same
+  `X-IAM-Delivery-Id` (`WEBHOOK_DELIVERY_ID_HEADER`); deduplicate on it in your own store.
+- **Answer 2xx to what you do not handle**, including `known: false` — an event type added to
+  IAM after this SDK, or a newer `formatVersion`. Any other answer is a failed delivery, and five
+  in a row disable the endpoint.
+- **Rotating the secret**: after `rotate-secret`, IAM signs with both secrets for 24 hours.
+  Pass `secret: [newSecret, oldSecret]` while you switch, then drop the old one.
+- **The closed sets grow** (`status`, `cause`, `method`): switch on them with a default branch.
+- Only `verifyWebhookSignature` is needed if you want the check without the parsing.
+
 ## Options
 
 | Option | Default | |
@@ -471,6 +535,10 @@ one with `PUT /service/resource-types` (its ADR-0066); against an older one it t
 The gRPC transport's proto (`proto/`) is copied from the service by the same script, and
 checked against the request and response types. It needs a service that serves the
 Authorization RPC (its ADR-0072).
+
+The webhook types are checked against the service's published `webhooks.schema.json`
+(`contract/webhooks.schema.json`, copied by the same script). They need a service that
+publishes it (its ADR-0058, amended); the body itself has been the same since webhooks shipped.
 
 Nest 10 and 11 are tested on Node 20, 22 and 24; Nest 12 on Node 24, where the test runner
 can load ESM through `require`.

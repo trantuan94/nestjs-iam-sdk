@@ -9,7 +9,8 @@
  *   npm run contract:update -- https://raw.githubusercontent.com/<owner>/nestjs-iam-service/<ref>/swagger.json
  *
  * It also copies the service's proto/iam/authorization/v1/authorization.proto —
- * the gRPC transport's contract, shipped in this package — from beside it.
+ * the gRPC transport's contract, shipped in this package — and its
+ * webhooks.schema.json — the webhook body — from beside it.
  *
  * Then run `npm test`: test/contract.spec.ts fails if the SDK's types no longer
  * match. Commit the snapshot with the change that adapts to it.
@@ -119,3 +120,20 @@ const proto = /^https?:\/\//.test(protoSource)
 if (!proto.includes('service Authorization')) throw new Error(`${protoSource} is not the Authorization proto`);
 await writeFile(resolve(here, '..', PROTO), proto);
 console.log(`proto updated from ${protoSource}`);
+
+// The webhook body (the service's ADR-0058, amended): its published JSON
+// Schema, copied whole from beside the swagger.json — `src/webhooks/contract.ts`
+// is held to it by test/contract.spec.ts.
+const WEBHOOKS = 'webhooks.schema.json';
+const webhooksSource = /^https?:\/\//.test(source)
+  ? source.replace(/swagger\.json$/, WEBHOOKS)
+  : resolve(dirname(source), WEBHOOKS);
+const webhooks = JSON.parse(
+  /^https?:\/\//.test(webhooksSource)
+    ? await (await fetch(webhooksSource)).text()
+    : await readFile(webhooksSource, 'utf8'),
+);
+if (!Array.isArray(webhooks.oneOf)) throw new Error(`${webhooksSource} is not the webhook schema`);
+await writeFile(resolve(here, '../contract', WEBHOOKS), `${JSON.stringify(webhooks, null, 2)}\n`);
+console.log(`webhook schema updated from ${webhooksSource}`);
+
